@@ -29,6 +29,44 @@ sandboxed tools, integrates LSP, and ships with a process-based subagent system.
 - **Extensions** — Hooks (shell callbacks), skills (`.SKILL.md` instructions), and Model Context Protocol (MCP) servers
 - **Plugin marketplaces** — Install skill bundles from any Claude Code-compatible plugin marketplace, with version tracking and updates (`pi plugin`)
 - **Skills audit** — Security scanning for hidden Unicode characters, BiDi attacks, and supply-chain threats in skill files (`pi audit`)
+- **Subcortical Control Plane (`pi-s3` / `internal/sense`)** — Sub-20 ms polyglot state-coupling radar, parallel cross-language blast-radius scanner (`Go`, `Java`, `Scala`, `Python`, `TypeScript`), ECCM fuzzy edit auto-lock, and drop-in `pi s3 audit | blast | hook` CLI subcommands backed by `s3-cortexd`
+
+## Subcortical Control Plane (`pi-s3`) & Public Multi-Repo A/B Benchmark
+
+Coding agents regularly pass primary-file checks while silently introducing **unlocked mutex writes**, **half-mutated coupled state maps** (outside their narrow `read_file` window), or **broken downstream callers and cross-language REST/wire contracts**. `pi-s3` (`internal/sense` + `pi s3`) adds a deterministic + Dual-Tier subcortical reflex gate (`s3-cortexd` on Apple Silicon ANE/GPU: `1.7–4.3 MB` dirty RAM after `42+ hours` uptime) directly around tool calls—either natively inside `pi` or as a drop-in JSON hook for Claude Code, Cursor, or external harnesses.
+
+### Controlled 32-Task, 5-Language, 4-Repo Multi-Model A/B Proof (`384` Trajectories)
+
+Same model, `temperature = 0.0`, `seed = 42`, same prompts, and same tools across **`kubernetes/kubernetes` (`Go`)**, **`apache/kafka` (`Java` + `Scala`)**, **`NousResearch/hermes-agent` (`Python` + `TypeScript`)**, and **`pi-go` (`Go`)** — scored strictly by a **100% independent compiler, `go test -race`, and behavioral oracle** (zero `pi-s3` code or CLI calls; full per-task breakdown & superseded self-graded appendix in [docs/S3_AB_BENCHMARK_PROOF.md](docs/S3_AB_BENCHMARK_PROOF.md)):
+
+| Model (`32` Tasks / Arm) | Functional (`B` -> `S3`) | Independent Clean (`B` -> `S3`) | Delta Clean (McNemar `p`) | Buggy PRs (`B` -> `S3`) | Escaped Bugs (`B` -> `S3`) | Cost (`B` -> `S3`) |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| **Local Edge:** `ollama/gemma4:latest` (`8B`) | `23` -> `20` | `11/32` (`34.4%`) -> **`15/32` (`46.9%`)** | `+12.5 pp` (`0.219`) | **`12` -> `5`** (`0.065`) | **`16` -> `6`** | `$0.00` -> `$0.00` |
+| **Ultra-Cheap Flash:** `deepseek/deepseek-v4.1-flash` (`6`-turn) | `30` -> `31` | `25/32` (`78.1%`) -> **`26/32` (`81.2%`)** | `+3.1 pp` (`1.000`) | `5` -> `5` (`1.000`) | `8` -> `8` | `$0.03` -> `$0.04` |
+| **Frontier Daily-Driver:** `anthropic/claude-sonnet-5.5` | `28` -> **`32`** | `23/32` (`71.9%`) -> **`27/32` (`84.4%`)** | `+12.5 pp` (`0.125`) | `5` -> `5` (`1.000`) | `7` -> `9` | `$0.72` -> `$0.98` |
+| **RL Repo Specialist:** `openai/gpt-5.3-codex` | `30` -> `27` | `25/32` (`78.1%`) -> `24/32` (`75.0%`) | `-3.1 pp` (`1.000`) | **`5` -> `3`** (`0.625`) | **`8` -> `3`** | `$0.73` -> `$0.84` |
+| **Frontier Flagship:** `x-ai/grok-4.7` | `32` -> `29` | `27/32` (`84.4%`) -> `26/32` (`81.2%`) | `-3.1 pp` (`1.000`) | **`5` -> `3`** (`0.500`) | **`7` -> `4`** | `$0.44` -> `$0.54` |
+| **Pooled (`160` pairs across 5 models)** | **`143` -> `139`** (`0.541`) | **`111` -> `118`** (`+4.4 pp`, `0.230`) | **`+4.4 pp`** | **`32` -> `21` (`-34.4%`, `p=0.0347`)** | **`46` -> `30` (`-34.8%`)** | — |
+| **Symbolic-Only (`PI_SYSTEM1_URL=off`):** `ollama/gemma4` | `19/32` | **`14/32` (`43.8%`)** | `+9.4 pp` vs. B | **`5`** (`100%` of bug drop) | **`6`** | `$0.00` |
+| **Capacitor Router (`s3_routed`):** `deepseek` -> `sonnet` | `32/32` | `25/32` (`78.1%`) | *(below hooked DS `26/32`)* | `7` | `10` | `$0.45` |
+
+- **Honest summary:** Across all 5 models (`160` paired tasks), S3's deterministic Go sensors cut buggy PRs by **`34.4%` (`32` -> `21`, exact McNemar `p = 0.0347`)** and escaped bugs by **`34.8%` (`46` -> `30`)** at `<0.5 s/task` with zero cloud calls. Clean-completion lift is mixed (`+4.4 pp` pooled), and 3 of 5 models paid a `-3` functional-completion tax—caused by extra pre-edit caution hitting the 6-turn cap (`6/14` cases) and compile/import misses (`5/14`, `0/14` from Stop-hook vetoes). Pure Go sensors (`PI_SYSTEM1_URL=off`) deliver `100%` of single-model bug reduction on Linux/CI with no Neural Engine required.
+
+### `pi s3` 60-Second Quickstart
+
+```bash
+# 1. Audit any Go, Java, Scala, Python, or TypeScript repo for mutex asymmetry & coupled-state desyncs
+pi s3 audit .
+pi s3 audit --json /path/to/kubernetes/pkg/kubelet/pod
+
+# 2. Compute cross-package & cross-language blast radius before refactoring a file or API route
+pi s3 blast internal/guardrail/guardrail.go
+
+# 3. Drop-in PreToolUse / PostToolUse JSON hooks for Claude Code, Cursor, or custom agent loops
+#    (~/.claude/settings.json)
+#    "PreToolUse":  [{"matcher": "Edit|Write", "hooks": [{"type": "command", "command": "pi s3 hook pre-tool"}]}]
+#    "PostToolUse": [{"matcher": "Read|Edit|Write|Bash", "hooks": [{"type": "command", "command": "pi s3 hook post-tool"}]}]
+```
 
 ## Architecture
 
@@ -36,7 +74,7 @@ sandboxed tools, integrates LSP, and ships with a process-based subagent system.
 cmd/pi/             Entry point — CLI parsing, output mode selection
 internal/
 ├── agent/          ADK agent setup, retry logic, runner
-├── cli/            Cobra CLI flags, output modes (interactive, print, json, rpc)
+├── cli/            Cobra CLI flags, output modes (interactive, print, json, rpc), `pi s3` subcommands
 ├── config/         Global and project config (roles, hooks, MCP, themes)
 ├── audit/          Security scanner for skills (hidden Unicode, supply-chain threats)
 ├── extension/      Hooks, skills, MCP server integration
@@ -45,6 +83,7 @@ internal/
 ├── palace/         Memory Palace — drawers, layers, KG, miners, embedder, search
 ├── provider/       LLM providers implementing genai model interface
 ├── rpc/            Unix socket JSON-RPC 2.0 server
+├── sense/          S3 Subcortical Control Plane (5-lang state-coupling AST/polyglot sensors, blast radius, ECCM, router)
 ├── session/        JSONL persistence, branching, compaction
 ├── subagent/       Process spawner, orchestrator, concurrency pool
 ├── tools/          Sandboxed tools (read, write, edit, bash, grep, find, git, lsp)
