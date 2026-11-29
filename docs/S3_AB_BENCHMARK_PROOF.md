@@ -30,7 +30,7 @@ Running **Arm C (`sensors_only`, `PI_SYSTEM1_URL=off`, `0` neural calls)** isola
 | **Arm C: `sensors_only`** (`PI_SYSTEM1_URL=off`) | `19/32` | **`14/32` (`43.8%`)** | **`5` (`6` bugs)** | **`316.8 ms`** | **`0`** |
 | **Arm B: `s3_hooked`** (live `s3-cortexd` ANE/GPU) | `20/32` | **`15/32` (`46.9%`)** | **`5` (`6` bugs)** | `434.0 ms` | live |
 
-- **Sensors carry single-model bug prevention (`100%` of `12` -> `5`):** Final diffs between `sensors_only` and `s3_hooked` are identical on `26/32` tasks (within temp-0 run-to-run variance on the remaining `6`). Pure Go `pi s3` runs on Linux/CI with zero Neural Engine required.
+- **Sensors carry single-model bug prevention (`100%` of `12` -> `5`):** Final diffs between `sensors_only` and `s3_hooked` were identical on `26/32` tasks; forensics showed all `6` remaining divergences came from Go's randomized map iteration shuffling `BuildPreFlightRadar` bullets on Turn 1. After sorting `coWrite` pairs (`9637a8d`), 3 live same-config repeats (`temp = 0, seed = 42`) on `T02`, `T10`, and `T19` produced **`9/9` (`100%`) byte-identical diffs, turns, and token counts** (`0.0%` run-to-run variance). Pure Go `pi s3` runs on Linux/CI with zero Neural Engine required.
 - **Neural routing status:** `s3_routed` (`25/32` clean, `7` buggy) scored below `deepseek-v4.1-flash` with hooks and no routing (`26/32` clean, `5` buggy), so the neural tier has not yet demonstrated routing value over a simple rule-based router.
 
 ---
