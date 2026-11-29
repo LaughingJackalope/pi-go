@@ -216,4 +216,31 @@ func (c *Cache) Delete(k string) {
 	if reason, _ := rWide["radar_suppressed_reason"].(string); reason != "exhaustive_reader_coverage" {
 		t.Fatalf("expected wide read to suppress radar with exhaustive_reader_coverage, got: %+v", rWide)
 	}
+
+	// 4. Q36: --mode finish must suppress Pre-Flight Radar even on first surgical read
+	stateFileFinish := filepath.Join(tmpDir, "finish_mode.json")
+	payloadNarrow, _ := json.Marshal(map[string]any{
+		"tool_name": "Read",
+		"tool_input": map[string]any{
+			"file_path":  goFile,
+			"start_line": 1,
+			"end_line":   5,
+		},
+	})
+	cmdFin := newRootCmd()
+	var outFin bytes.Buffer
+	cmdFin.SetIn(bytes.NewReader(payloadNarrow))
+	cmdFin.SetOut(&outFin)
+	cmdFin.SetArgs([]string{"s3", "hook", "post-tool", "--mode", "finish", "--state-file", stateFileFinish})
+	if err := cmdFin.Execute(); err != nil {
+		t.Fatalf("hook finish mode failed: %v", err)
+	}
+	var rFin map[string]any
+	_ = json.Unmarshal(outFin.Bytes(), &rFin)
+	if rFin["hook_mode"] != "finish" {
+		t.Fatalf("expected hook_mode=finish, got %+v", rFin["hook_mode"])
+	}
+	if _, hasCtx := rFin["additionalContext"]; hasCtx {
+		t.Fatalf("expected --mode finish to suppress Read Pre-Flight Radar, got: %+v", rFin)
+	}
 }

@@ -726,6 +726,54 @@ func (c *Cache) ClearPrefix(prefix string, log struct{ Printf func(string) }) {
 	}
 }
 
+func TestBuildPreFlightRadarDeterminism(t *testing.T) {
+	// Q34 regression test: BuildPreFlightRadar must be 100% byte-for-byte deterministic
+	// across repeated invocations (no Go map-iteration shuffling).
+	tmpDir := t.TempDir()
+	pySrc := `import threading
+class Guard:
+    def __init__(self):
+        self._lock = threading.Lock()
+        self._a = {}
+        self._b = {}
+        self._c = {}
+        self._d = {}
+        self._last_sweep = 0.0
+    def add(self, k):
+        with self._lock:
+            self._a[k] = 1
+            self._b[k] = 1
+            self._c[k] = 1
+            self._d[k] = 1
+            self._last_sweep = 1.0
+    def reset(self, k):
+        with self._lock:
+            self._a.pop(k, None)
+            self._b.pop(k, None)
+            self._c.pop(k, None)
+            self._d.pop(k, None)
+            self._last_sweep = 2.0
+`
+	pyFile := filepath.Join(tmpDir, "guard.py")
+	if err := os.WriteFile(pyFile, []byte(pySrc), 0o644); err != nil {
+		t.Fatalf("write guard.py: %v", err)
+	}
+	g, err := AnalyzePythonDir(tmpDir, pyFile)
+	if err != nil {
+		t.Fatalf("AnalyzePythonDir: %v", err)
+	}
+	first := BuildPreFlightRadar(pyFile, g)
+	if strings.Contains(first, "<-> Guard._last_sweep") || strings.Contains(first, "Guard._last_sweep <->") {
+		t.Fatalf("expected auxiliary _last_sweep to be omitted from Coupled state invariants, got:\n%s", first)
+	}
+	for i := 0; i < 20; i++ {
+		got := BuildPreFlightRadar(pyFile, g)
+		if got != first {
+			t.Fatalf("BuildPreFlightRadar nondeterministic on iteration %d:\nFIRST:\n%s\nGOT:\n%s", i, first, got)
+		}
+	}
+}
+
 
 
 

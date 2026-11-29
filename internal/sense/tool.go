@@ -158,13 +158,24 @@ func BuildPreFlightRadar(filePath string, g *PackageStateGraph) string {
 			}
 		}
 
+		coupledPairs := make([][2]string, 0, len(coWrite))
 		for pair, peers := range coWrite {
-			if len(peers) >= 2 && coRead[pair] >= 2 {
-				structLines = append(structLines, fmt.Sprintf(
-					"  • Coupled state invariant: %s.%s <-> %s.%s (co-mutated in %s)",
-					sName, pair[0], sName, pair[1], strings.Join(peers, ", "),
-				))
+			if len(peers) >= 2 && coRead[pair] >= 2 && !isAuxiliaryTelemetryField(pair[0]) && !isAuxiliaryTelemetryField(pair[1]) {
+				coupledPairs = append(coupledPairs, pair)
 			}
+		}
+		sort.Slice(coupledPairs, func(i, j int) bool {
+			if coupledPairs[i][0] != coupledPairs[j][0] {
+				return coupledPairs[i][0] < coupledPairs[j][0]
+			}
+			return coupledPairs[i][1] < coupledPairs[j][1]
+		})
+		for _, pair := range coupledPairs {
+			peers := coWrite[pair]
+			structLines = append(structLines, fmt.Sprintf(
+				"  • Coupled state invariant: %s.%s <-> %s.%s (co-mutated in %s)",
+				sName, pair[0], sName, pair[1], strings.Join(peers, ", "),
+			))
 		}
 
 		if len(structLines) > 0 {

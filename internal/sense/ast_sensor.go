@@ -318,13 +318,19 @@ func detectCouplingAnomalies(g *PackageStateGraph, focusBase string) []CouplingA
 	expandIntraClassCalls(g)
 	var anomalies []CouplingAnomaly
 
-	// Group methods by struct
+	// Group methods by struct in deterministic sorted order (eliminates Go map-order variance)
 	byStruct := make(map[string][]MethodTouch)
 	for _, m := range g.Methods {
 		byStruct[m.StructName] = append(byStruct[m.StructName], m)
 	}
+	sortedStructs := make([]string, 0, len(byStruct))
+	for sName := range byStruct {
+		sortedStructs = append(sortedStructs, sName)
+	}
+	sort.Strings(sortedStructs)
 
-	for sName, methods := range byStruct {
+	for _, sName := range sortedStructs {
+		methods := byStruct[sName]
 		hasLocks := len(g.LockFields[sName]) > 0
 
 		// Count how often each field is written with vs without a lock,

@@ -179,6 +179,7 @@ func newS3BlastCmd() *cobra.Command {
 
 func newS3HookCmd() *cobra.Command {
 	var sessionFile string
+	var hookMode string
 
 	cmd := &cobra.Command{
 		Use:   "hook <pre-tool|post-tool>",
@@ -201,15 +202,23 @@ func newS3HookCmd() *cobra.Command {
 				payload = make(map[string]any)
 			}
 
-			return runS3ExternalHook(cmd.Context(), cmd.OutOrStdout(), phase, payload, sessionFile)
+			mode := strings.ToLower(strings.TrimSpace(hookMode))
+			if mode == "" {
+				mode = strings.ToLower(strings.TrimSpace(os.Getenv("PI_S3_HOOK_MODE")))
+			}
+			if mode == "" {
+				mode = "full"
+			}
+			return runS3ExternalHook(cmd.Context(), cmd.OutOrStdout(), phase, payload, sessionFile, mode)
 		},
 	}
 
 	cmd.Flags().StringVar(&sessionFile, "state-file", "", "Optional path to persist structural AST cycle hashes across hook calls")
+	cmd.Flags().StringVar(&hookMode, "mode", "", "Hook policy split (Q36): full (default), see (Pre-Flight Radar + Blast Radius + ECCM only), or finish (post-edit hazard/cycle gate only)")
 	return cmd
 }
 
-func runS3ExternalHook(ctx context.Context, out io.Writer, phase string, payload map[string]any, stateFile string) error {
+func runS3ExternalHook(ctx context.Context, out io.Writer, phase string, payload map[string]any, stateFile, mode string) error {
 	rawTool, _ := payload["tool_name"].(string)
 	if rawTool == "" {
 		rawTool, _ = payload["tool"].(string)
@@ -282,6 +291,18 @@ func runS3ExternalHook(ctx context.Context, out io.Writer, phase string, payload
 			}
 		}
 
+		// Q36: Separate "See" (Pre-Flight Radar + Blast Radius) vs "Finish" (post-edit hazards/cycles)
+		switch mode {
+		case "finish":
+			verdict.PreFlightRadar = ""
+		case "see":
+			if verdict.BlastRadius != nil && verdict.BlastRadius.Summary != "" {
+				verdict.Advisory = verdict.BlastRadius.Summary
+			} else {
+				verdict.Advisory = ""
+			}
+		}
+
 		// Exhaustive-Reader Adaptive Orientation Policy:
 		// Suppress redundant Pre-Flight Radar on repeated reads of the same file,
 		// wide-window reads (>=60% of file), or exhaustive read streaks (>=3 consecutive reads),
@@ -291,6 +312,7 @@ func runS3ExternalHook(ctx context.Context, out io.Writer, phase string, payload
 			resp["radar_suppressed_reason"] = reason
 		}
 
+		resp["hook_mode"] = mode
 		resp["s3_verdict"] = verdict
 		var ctxBlocks []string
 		if verdict.PreFlightRadar != "" {
